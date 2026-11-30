@@ -65,6 +65,12 @@
   .tel{color:var(--accent);font-weight:600;text-decoration:none}
   .nophone{color:var(--warn)}
   .card.call{border-left-color:var(--bad)}
+  .badge.multi{background:var(--bad);color:#fff;margin-right:4px}
+  .badges{display:flex;align-items:center}
+  .stay{font-size:12px;color:var(--bad);font-weight:600;margin-top:2px}
+  .bbqdays{font-size:12px;color:var(--sub);margin-top:6px}
+  .bbqdays b{color:var(--ink)}
+  .rm.c{opacity:.55;border:1px dashed currentColor;line-height:12px}
   .badge.call{background:#fdecea;color:var(--bad)}
   .btn.hold{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
   .btn.link{text-align:center;text-decoration:none;display:block}
@@ -111,7 +117,7 @@
   <div class="weekbar"><button class="nav" id="prev">‹</button><span id="weekLabel"></span><button class="nav" id="next">›</button></div>
   <div class="weekhead hidden" id="weekhead"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
   <div class="week" id="week"></div>
-  <div class="legend hidden" id="legend"><i class="rm">1</i> 응답 완료 <i class="rm w">1</i> 미응답 · 숫자는 호실, '별'은 별채</div>
+  <div class="legend hidden" id="legend"><i class="rm">1</i> 응답 완료 <i class="rm w">1</i> 미응답 <i class="rm c">1</i> 연박 이어지는 날 · 숫자는 호실, '별'은 별채</div>
   <div class="filter" id="filter">
     <button class="fchip on" data-f="all">전체</button>
     <button class="fchip" data-f="wait">미응답만</button>
@@ -143,6 +149,7 @@ function known(r){
     people: a ? a.people : r.memo_people,
     pets: a ? a.pets : r.memo_pets,
     bbq: a ? !!a.bbq : false,
+    bbqCount: a ? (a.bbqDays ? a.bbqDays.filter(b => b.time).length : (a.bbq ? 1 : 0)) : 0,
     fromMemo: !a,
   };
 }
@@ -159,14 +166,25 @@ function calcCharges(r){
   }
   if(a.bbq && r.bbq_prepaid){
     out.push([`숯불 (결제 완료)`, 0]);
-  } else if(a.bbq){
+  } else if(a.bbqCount){
     const over = Math.max(0, a.people - BBQ_BASE_PEOPLE);
-    out.push([`숯불 (${a.people}인)`, Math.min(BBQ_BASE + over*BBQ_EXTRA_PER_PERSON, BBQ_MAX)]); // 특이사항 없으면 1회, 최대 4만원
+    const once = Math.min(BBQ_BASE + over*BBQ_EXTRA_PER_PERSON, BBQ_MAX); // 1회 최대 4만원
+    out.push([`숯불 (${a.people}인)${a.bbqCount>1?` × ${a.bbqCount}회`:""}`, once*a.bbqCount]);
   }
   return { items:out, total:out.reduce((s,[,v])=>s+v,0), error };
 }
 
 const ORDER = ["1호실","2호실","3호실","4호실","별채"];
+// 그날 머무는 예약 (입실일 ~ 퇴실 전날). 연박 손님은 둘째 날부터도 보이게
+const staying = d => DATA.filter(r => r.checkin <= d && d < addDays(r.checkin, r.nights));
+const nightNo = (r, d) => Math.round((new Date(d+"T00:00:00") - new Date(r.checkin+"T00:00:00")) / 86400000) + 1;
+const md = d => `${+d.slice(5,7)}/${+d.slice(8)}`;
+// 그날 숯불 시간 (날짜별 응답이 있으면 그 날짜 값, 없으면 입실일만 기존 값)
+function bbqOn(r, d){
+  const a = r.answer; if(!a) return null;
+  if(a.bbqDays){ const x = a.bbqDays.find(b => b.date === d); return x ? (x.time || null) : null; }
+  return d === r.checkin ? (a.bbq || null) : null;
+}
 function addDays(ymd, n){ const d=new Date(ymd+"T00:00:00"); d.setDate(d.getDate()+n); return fmt(d); }
 function fmt(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
 const todayStr = fmt(new Date());
@@ -201,7 +219,8 @@ async function load(){
   ROOMS = Object.fromEntries(data.rooms.map(x=>[x.name,x]));
   DATA = data.reservations.map(r => {
     const s = r.response;
-    return { ...r, answer: s ? { people:s.people, pets:s.pets, time:hm(s.checkin_time), bbq:hm(s.bbq_time), memo:s.memo, phone:s.phone } : null };
+    return { ...r, answer: s ? { people:s.people, pets:s.pets, time:hm(s.checkin_time), bbq:hm(s.bbq_time), memo:s.memo, phone:s.phone,
+                    bbqDays: Array.isArray(s.bbq_days) && s.bbq_days.length ? s.bbq_days : null } : null };
   });
   $("updated").textContent = `마지막 업데이트 ${new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})} · 1분마다 자동 새로고침`;
   render();
@@ -209,7 +228,7 @@ async function load(){
 
 function render(){
   renderWeek();
-  const today = DATA.filter(r=>r.checkin===sel).sort((a,b)=>ORDER.indexOf(a.room)-ORDER.indexOf(b.room));
+  const today = staying(sel).sort((a,b)=>ORDER.indexOf(a.room)-ORDER.indexOf(b.room));
   const shown = today.filter(r => filter==="all" || (filter==="wait" && !r.answer) || (filter==="unpaid" && calcCharges(r).total>0 && !r.paid));
   if(!shown.length){ $("list").innerHTML = `<div class="empty">해당하는 예약이 없습니다.</div>`; return; }
 
@@ -220,7 +239,8 @@ function render(){
     const entryUrl = `../?c=${encodeURIComponent(r.code)}&staff=1`;
     return `<div class="card ${a?"done":"pending"} ${callNow?"call":""}">
       <div class="row1"><span class="room">${esc(r.room)}</span>
-        <span class="badge ${a?"ok":callNow?"call":"wait"}">${a?"응답 완료":callNow?"📞 전화 필요":"미응답"}</span></div>
+        <span class="badges">${r.nights>1?`<span class="badge multi">연박</span>`:""}<span class="badge ${a?"ok":callNow?"call":"wait"}">${a?"응답 완료":callNow?"📞 전화 필요":"미응답"}</span></span></div>
+      ${r.nights>1 ? `<div class="stay">${r.nights}박 중 ${nightNo(r, sel)}일째 · ${md(r.checkin)} 입실 → ${md(addDays(r.checkin, r.nights))} 퇴실</div>` : ""}
       <div class="who">${esc(r.guest_name|| (r.source==="block" ? "이름 미기재" : ""))} · ${r.nights}박${(()=>{ // 손님이 준 실번호 > PMS 실번호 > 안심번호 순
         if(r.contact_phone) return ` · <a class="tel" href="tel:${esc(r.contact_phone)}">📞 ${esc(r.contact_phone)}</a>${r.contact_name ? ` (${esc(r.contact_name)})` : ""}`;
         const real = a?.phone || (!r.need_phone && r.pms_phone);
@@ -234,8 +254,11 @@ function render(){
           <div><small>인원</small><b>${a.people}명</b></div>
           <div><small>반려견</small><b>${a.pets?a.pets+"마리":"없음"}</b></div>
           <div><small>입실</small><b>${a.time}</b></div>
-          <div><small>숯불</small><b>${a.bbq||"안 함"}</b></div>
+          <div><small>${r.nights>1?"오늘 숯불":"숯불"}</small><b>${bbqOn(r, sel)||"안 함"}</b></div>
         </div>
+        ${r.nights>1 ? `<div class="bbqdays">숯불 일정: ${a.bbqDays
+            ? a.bbqDays.map(b=>`${md(b.date)} <b>${b.time||"안 함"}</b>`).join(" · ")
+            : `${md(r.checkin)} <b>${a.bbq||"안 함"}</b> · 이후 날짜는 답변 없음 (예전 양식)`}</div>` : ""}
         ${a.memo?`<div class="memo">💬 ${esc(a.memo)}</div>`:""}
         ${c.error?`<div class="err">⚠ ${esc(c.error)}</div>`:""}
         <div class="fee">
@@ -277,14 +300,14 @@ function renderWeek(){
   $("weekhead").classList.toggle("hidden", view!=="month");
   $("legend").classList.toggle("hidden", view!=="month");
   $("week").innerHTML = days.map((d,i)=>{
-    const list = DATA.filter(r=>r.checkin===d);
+    const list = staying(d);
     const wait = list.some(r=>!r.answer);
     const out = view==="month" && d.slice(0,7)!==monthStart.slice(0,7);
     const w = i % 7;
     // 월 보기: 팀 수 대신 어느 객실인지 (1·2·3·4·별), 미응답은 주황
     const rooms = ORDER.filter(rm => list.some(r=>r.room===rm)).map(rm => {
       const r = list.find(x=>x.room===rm);
-      return `<i class="rm ${r.answer?"":"w"}">${rm==="별채"?"별":rm[0]}</i>`;
+      return `<i class="rm ${r.answer?"":"w"} ${r.checkin<d?"c":""}">${rm==="별채"?"별":rm[0]}</i>`;
     }).join("");
     const info = view==="month" ? `<span class="rms">${rooms}</span>` : `<span class="cnt">${list.length?list.length+"팀":""}</span>`;
     return `<button class="day ${d===sel?"on":""} ${d===todayStr?"today":""} ${w===6?"sat":""} ${w===0?"sun":""} ${out?"out":""}" data-day="${d}">

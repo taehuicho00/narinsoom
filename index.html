@@ -54,6 +54,8 @@
   @keyframes fade{from{opacity:0}to{opacity:1}}
   .hidden{display:none !important}
   .timein{margin-top:10px;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:17px}
+  .nightq{font-size:13px;font-weight:700;margin:12px 0 6px;color:var(--ink)}
+  .nightq:first-of-type{margin-top:4px}
 </style>
 </head>
 <body>
@@ -118,6 +120,12 @@ function start(rsv){
   // 010-1234-5678 형식만 인정
   const phoneOk = () => /^01[016789]-\d{3,4}-\d{4}$/.test(state.phone);
   const custom = { time:"", bbq:"" }; // '직접 입력'으로 넣은 시간
+  // 연박 손님: 숯불을 날짜별로 따로 받음 (1박은 기존처럼 하나)
+  const MULTI = rsv.nights > 1;
+  const nightsList = Array.from({length: rsv.nights}, (_,i) => { const d=new Date(rsv.checkin+"T00:00:00"); d.setDate(d.getDate()+i);
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; });
+  const shortDate = s => { const d=new Date(s+"T00:00:00"); return `${d.getMonth()+1}/${d.getDate()}(${"일월화수목금토"[d.getDay()]})`; };
+  const bbqDays = {};   // { "2026-12-05": "19:00" | "안 함" }
 
   app.innerHTML = `
     <div class="brand">NARINSOOM</div>
@@ -148,6 +156,17 @@ function start(rsv){
       <div class="hint">${R.selfCheckin ? "별채는 셀프 체크인입니다 · 입실 마감 21:00" : "입실 마감 21:00 (늦어지면 미리 연락 부탁드립니다)"}</div>
     </div>
 
+    ${MULTI ? `
+    <div class="card">
+      <div class="q">숯불 이용 (날짜별로 골라 주세요)</div>
+      ${nightsList.map(d=>`
+        <div class="nightq">${shortDate(d)} 저녁</div>
+        <div class="chips grid bbqday" data-day="${d}">
+          <button class="chip" data-v="안 함">안 함</button>
+          ${bbqTimes.map(t=>`<button class="chip" data-v="${t}">${t}</button>`).join("")}
+        </div>`).join("")}
+      <div class="hint">${rsv.bbqPrepaid ? "<b>숯불 비용은 이미 결제하셨습니다.</b> 이용 시간만 골라 주세요. " : ""}숯불은 이용하시는 날마다 요금이 따로 붙습니다. ${R.selfCheckin ? "별채 숯불은 직접 불을 붙여 사용하시는 방식입니다." : "고르신 날짜·시간에 맞춰 준비해 드립니다."}</div>
+    </div>` : `
     <div class="card">
       <div class="q">숯불 이용</div>
       <div class="chips grid" data-key="bbq">
@@ -158,7 +177,7 @@ function start(rsv){
       <input type="time" id="bbqIn" class="hidden timein" min="17:00" max="20:00" step="300">
       <div id="bbqErr" class="hidden err">숯불은 17:00~20:00 사이로 선택해 주세요.</div>
       <div class="hint">${rsv.bbqPrepaid ? "<b>숯불 비용은 이미 결제하셨습니다.</b> 이용 시간만 골라 주세요. " : ""}${R.selfCheckin ? "별채 숯불은 직접 불을 붙여 사용하시는 방식입니다." : "원하시는 시간에 맞춰 준비해 드립니다."}</div>
-    </div>
+    </div>`}
 
     ${rsv.needPhone ? `<div class="card">
       <div class="q">연락받으실 휴대폰 번호</div>
@@ -180,35 +199,37 @@ function start(rsv){
   const $ = id => document.getElementById(id);
   const render = () => {
     document.querySelectorAll(".chips").forEach(g=>{
-      g.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on", String(state[g.dataset.key])===c.dataset.v));
+      const cur = g.dataset.day ? bbqDays[g.dataset.day] : state[g.dataset.key];
+      g.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on", String(cur)===c.dataset.v));
     });
     // '직접 입력'을 고른 경우에만 시간 입력칸 표시
     $("timeIn").classList.toggle("hidden", state.time!=="직접");
-    $("bbqIn").classList.toggle("hidden", state.bbq!=="직접");
+    if(!MULTI) $("bbqIn").classList.toggle("hidden", state.bbq!=="직접");
     // 직접 입력한 시간은 허용 범위 안일 때만 인정 ("HH:MM" 문자열은 크기 비교 가능)
     const inRange = k => custom[k] && custom[k]>=LIMIT[k][0] && custom[k]<=LIMIT[k][1];
     const filled = k => state[k] && (state[k]!=="직접" || inRange(k));
     $("timeErr").classList.toggle("hidden", !(state.time==="직접" && custom.time && !inRange("time")));
-    $("bbqErr").classList.toggle("hidden", !(state.bbq==="직접" && custom.bbq && !inRange("bbq")));
+    if(!MULTI) $("bbqErr").classList.toggle("hidden", !(state.bbq==="직접" && custom.bbq && !inRange("bbq")));
+    const bbqDone = MULTI ? nightsList.every(d => bbqDays[d]) : filled("bbq");
     // 필수 항목이 다 채워져야 제출 가능
     if(rsv.needPhone) $("phoneErr").classList.toggle("hidden", state.phone.length<13 || phoneOk());
     // 번호가 필요한 손님만 번호·동의를 필수로 확인
     const phoneDone = !rsv.needPhone || (phoneOk() && state.agree);
-    const ok = state.people && filled("time") && filled("bbq") && (!R.pet || state.pet!==null) && phoneDone;
+    const ok = state.people && filled("time") && bbqDone && (!R.pet || state.pet!==null) && phoneDone;
     $("submit").disabled = !ok;
   };
 
   document.querySelectorAll(".chips").forEach(g=>{
     g.addEventListener("click", e=>{
       const c = e.target.closest(".chip"); if(!c) return;
-      state[g.dataset.key] = c.dataset.v;
+      if(g.dataset.day) bbqDays[g.dataset.day] = c.dataset.v; else state[g.dataset.key] = c.dataset.v;
       render();
       // 직접 입력을 누르면 바로 휠/다이얼이 열리도록
       if(c.dataset.custom){ const el=$(c.dataset.custom); el.focus(); el.showPicker && el.showPicker(); }
     });
   });
   $("timeIn").oninput = e => { custom.time = e.target.value; render(); };
-  $("bbqIn").oninput  = e => { custom.bbq  = e.target.value; render(); };
+  if(!MULTI) $("bbqIn").oninput  = e => { custom.bbq  = e.target.value; render(); };
   $("memo").oninput = e => state.memo = e.target.value;
   // 숫자만 입력해도 자동으로 하이픈(-) 넣기
   if(rsv.needPhone){
@@ -225,7 +246,8 @@ function start(rsv){
     const btn = $("submit");
     btn.disabled = true; btn.textContent = "저장 중…";
     const t = state.time==="직접" ? custom.time : state.time;
-    const q = state.bbq==="직접" ? custom.bbq : state.bbq;
+    const q = MULTI ? "안 함" : (state.bbq==="직접" ? custom.bbq : state.bbq);
+    const days = MULTI ? nightsList.map(d => ({ date: d, time: bbqDays[d]==="안 함" ? null : bbqDays[d] })) : null;
     // 서버에서 한 번 더 검증 후 저장 (화면 조작으로 잘못된 값이 들어가지 않게)
     const { error } = await sb.rpc("submit_response", {
       p_code: code,
@@ -236,6 +258,7 @@ function start(rsv){
       p_memo: state.memo || null,
       p_phone: rsv.needPhone ? state.phone : null,
       p_agree: rsv.needPhone ? state.agree : false,
+      p_bbq_days: days,
     });
     if(error){
       btn.disabled = false; btn.textContent = "제출하기";
