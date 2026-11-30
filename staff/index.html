@@ -68,6 +68,8 @@
   .badge.multi{background:var(--bad);color:#fff;margin-right:4px}
   .badges{display:flex;align-items:center}
   .stay{font-size:12px;color:var(--bad);font-weight:600;margin-top:2px}
+  .memo.games{background:#eef0fb;color:#3b4a8a}
+  @media (prefers-color-scheme: dark){ .memo.games{background:#262b45;color:#b8c2f0} }
   .bbqdays{font-size:12px;color:var(--sub);margin-top:6px}
   .bbqdays b{color:var(--ink)}
   .rm.c{opacity:.55;border:1px dashed currentColor;line-height:12px}
@@ -220,7 +222,7 @@ async function load(){
   DATA = data.reservations.map(r => {
     const s = r.response;
     return { ...r, answer: s ? { people:s.people, pets:s.pets, time:hm(s.checkin_time), bbq:hm(s.bbq_time), memo:s.memo, phone:s.phone,
-                    bbqDays: Array.isArray(s.bbq_days) && s.bbq_days.length ? s.bbq_days : null } : null };
+                    bbqDays: Array.isArray(s.bbq_days) && s.bbq_days.length ? s.bbq_days : null, games: s.games || null } : null };
   });
   $("updated").textContent = `마지막 업데이트 ${new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})} · 1분마다 자동 새로고침`;
   render();
@@ -259,6 +261,7 @@ function render(){
         ${r.nights>1 ? `<div class="bbqdays">숯불 일정: ${a.bbqDays
             ? a.bbqDays.map(b=>`${md(b.date)} <b>${b.time||"안 함"}</b>`).join(" · ")
             : `${md(r.checkin)} <b>${a.bbq||"안 함"}</b> · 이후 날짜는 답변 없음 (예전 양식)`}</div>` : ""}
+        ${(r.room==="1호실"||r.room==="별채") ? `<div class="memo games">🎮 ${a.games ? esc(a.games) : "게임 선택 없음"}</div>` : ""}
         ${a.memo?`<div class="memo">💬 ${esc(a.memo)}</div>`:""}
         ${c.error?`<div class="err">⚠ ${esc(c.error)}</div>`:""}
         <div class="fee">

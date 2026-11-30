@@ -126,6 +126,10 @@ function start(rsv){
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; });
   const shortDate = s => { const d=new Date(s+"T00:00:00"); return `${d.getMonth()+1}/${d.getDate()}(${"일월화수목금토"[d.getDay()]})`; };
   const bbqDays = {};   // { "2026-12-05": "19:00" | "안 함" }
+  // PC 객실(1호실·별채): 하실 게임을 미리 받아 설치·업데이트 준비 (여러 개 선택, 선택 사항)
+  const GAME_ROOM = rsv.room === "1호실" || rsv.room === "별채";
+  const GAMES = ["리그 오브 레전드","배틀그라운드","발로란트","오버워치 2","FC 온라인","서든어택","메이플스토리","로스트아크","스타크래프트","마인크래프트"];
+  const games = new Set(); let gameEtc = "";
 
   app.innerHTML = `
     <div class="brand">NARINSOOM</div>
@@ -179,6 +183,14 @@ function start(rsv){
       <div class="hint">${rsv.bbqPrepaid ? "<b>숯불 비용은 이미 결제하셨습니다.</b> 이용 시간만 골라 주세요. " : ""}${R.selfCheckin ? "별채 숯불은 직접 불을 붙여 사용하시는 방식입니다." : "원하시는 시간에 맞춰 준비해 드립니다."}</div>
     </div>`}
 
+    ${GAME_ROOM ? `
+    <div class="card">
+      <div class="q">하실 게임 (선택)</div>
+      <div class="chips grid gamechips">${GAMES.map(g=>`<button class="chip" data-game="${g}">${g}</button>`).join("")}</div>
+      <input type="text" id="gameEtc" class="timein" maxlength="100" placeholder="그 밖의 게임 (예: 로블록스, 스팀 게임 이름)">
+      <div class="hint">여러 개 고르셔도 됩니다. 미리 설치·업데이트해 두겠습니다.</div>
+    </div>` : ``}
+
     ${rsv.needPhone ? `<div class="card">
       <div class="q">연락받으실 휴대폰 번호</div>
       <input type="tel" id="phone" class="timein" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000" maxlength="13">
@@ -199,6 +211,7 @@ function start(rsv){
   const $ = id => document.getElementById(id);
   const render = () => {
     document.querySelectorAll(".chips").forEach(g=>{
+      if(g.classList.contains("gamechips")){ g.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on", games.has(c.dataset.game))); return; }
       const cur = g.dataset.day ? bbqDays[g.dataset.day] : state[g.dataset.key];
       g.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on", String(cur)===c.dataset.v));
     });
@@ -222,6 +235,8 @@ function start(rsv){
   document.querySelectorAll(".chips").forEach(g=>{
     g.addEventListener("click", e=>{
       const c = e.target.closest(".chip"); if(!c) return;
+      if(c.dataset.game){ games.has(c.dataset.game) ? games.delete(c.dataset.game) : games.add(c.dataset.game);
+        c.classList.toggle("on", games.has(c.dataset.game)); return; }
       if(g.dataset.day) bbqDays[g.dataset.day] = c.dataset.v; else state[g.dataset.key] = c.dataset.v;
       render();
       // 직접 입력을 누르면 바로 휠/다이얼이 열리도록
@@ -231,6 +246,7 @@ function start(rsv){
   $("timeIn").oninput = e => { custom.time = e.target.value; render(); };
   if(!MULTI) $("bbqIn").oninput  = e => { custom.bbq  = e.target.value; render(); };
   $("memo").oninput = e => state.memo = e.target.value;
+  if(GAME_ROOM) $("gameEtc").oninput = e => gameEtc = e.target.value.trim();
   // 숫자만 입력해도 자동으로 하이픈(-) 넣기
   if(rsv.needPhone){
   $("phone").oninput = e => {
@@ -259,6 +275,7 @@ function start(rsv){
       p_phone: rsv.needPhone ? state.phone : null,
       p_agree: rsv.needPhone ? state.agree : false,
       p_bbq_days: days,
+      p_games: GAME_ROOM ? ([...games, gameEtc].filter(Boolean).join(", ") || null) : null,
     });
     if(error){
       btn.disabled = false; btn.textContent = "제출하기";
