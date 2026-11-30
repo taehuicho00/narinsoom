@@ -139,6 +139,18 @@ function notFound(){
 
 // 링크의 코드로 예약 기본 정보만 조회 (이름·번호 등은 받지 않음)
 (async () => {
+  // 예시 화면: ?demo=2호실&n=2 (저장되지 않음 — 사장님·직원 확인용)
+  const demo = new URLSearchParams(location.search).get("demo");
+  if(demo){
+    const D = { "1호실":[8,4], "2호실":[4,4], "3호실":[3,4], "4호실":[3,4], "별채":[8,0] }[demo] || [4,4];
+    const n = Math.max(1, Math.min(5, +new URLSearchParams(location.search).get("n") || 1));
+    const d = new Date(); d.setDate(d.getDate()+1);
+    window.DEMO = true;
+    return start({ room: D ? (demo in {"1호실":1,"2호실":1,"3호실":1,"4호실":1,"별채":1} ? demo : "2호실") : "2호실",
+      checkin: `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`,
+      nights: n, needPhone: new URLSearchParams(location.search).get("phone")==="1", answered:false,
+      max: D[0], petMax: D[1], memoPeople:null, memoPets:null, bbqPrepaid:false });
+  }
   if(!code) return notFound();
   app.innerHTML = `<div class="card done"><p>불러오는 중…</p></div>`;
   const { data, error } = await sb.rpc("get_reservation", { p_code: code });
@@ -328,7 +340,7 @@ function start(rsv){
     const q = MULTI ? "안 함" : (state.bbq==="직접" ? custom.bbq : state.bbq);
     const days = MULTI ? nightsList.map(d => ({ date: d, time: bbqDays[d]==="안 함" ? null : bbqDays[d] })) : null;
     // 서버에서 한 번 더 검증 후 저장 (화면 조작으로 잘못된 값이 들어가지 않게)
-    const { error } = await sb.rpc("submit_response", {
+    const { error } = window.DEMO ? { error: null } : await sb.rpc("submit_response", {
       p_code: code,
       p_people: Number(state.people),
       p_pets: R.pet ? Number(state.pet) : 0,
