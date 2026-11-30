@@ -140,9 +140,9 @@ function start(rsv){
     ${rsv.answered ? `<div class="card" style="background:var(--accent-soft)">이미 제출해 주셨어요. 바뀐 내용이 있으면 다시 제출하시면 수정됩니다.</div>` : ""}
 
     <div class="card">
-      <div class="q">입실 인원 (아이 포함)</div>
+      <div class="q">입실 인원 (아이 포함 · 24개월 미만 아기 제외)</div>
       <div class="chips" data-key="people">${range(2, R.max).map(n=>`<button class="chip" data-v="${n}">${n}명</button>`).join("")}</div>
-      <div class="hint">이부자리 준비에 사용됩니다.</div>
+      <div class="hint">이부자리 준비에 사용됩니다. <b>24개월 미만 아기는 인원에 넣지 않으셔도 되며 추가요금이 없습니다.</b></div>
     </div>
 
     ${R.pet ? `
