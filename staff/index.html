@@ -92,8 +92,37 @@
   .btn.paid{background:var(--accent);color:#fff;border-color:var(--accent)}
   .empty{text-align:center;color:var(--sub);padding:30px}
   .note{font-size:12px;color:var(--sub);text-align:center;margin-top:20px}
-  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:.2s}
-  .toast.show{opacity:1}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:var(--ink);color:var(--bg);padding:10px 10px 10px 18px;border-radius:999px;font-size:14px;
+    opacity:0;pointer-events:none;transition:opacity .2s, transform .25s cubic-bezier(.2,.8,.2,1);display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px);z-index:20}
+  .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+  .toast span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .toast .undo{white-space:nowrap;flex:none;border:0;background:var(--bg);color:var(--ink);font:inherit;font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px}
+  /* 04 카드 접기 */
+  .peek{display:flex;align-items:center;gap:8px;width:100%;margin-top:8px;padding:8px 10px;border:0;border-radius:10px;background:var(--bg);
+    color:var(--sub);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+  .peek .pk{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .peek .pk-close{display:none;flex:1;text-align:right}
+  .card.open .peek{background:none;padding:4px 2px;margin-top:4px}
+  .card.open .peek .pk,.card.open .peek .pk-amt{display:none} .card.open .peek .pk-close{display:block}
+  .pk-amt{flex:none;color:var(--ink);font-weight:700} .pk-amt.ok{color:var(--accent)}
+  .chev{width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .25s}
+  .card.open .chev{transform:rotate(-135deg) translateY(-2px)}
+  .fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s cubic-bezier(.2,.8,.2,1)}
+  .card.open .fold{grid-template-rows:1fr}
+  .fin{overflow:hidden;min-height:0}
+  /* 01 버튼 눌림 */
+  .btn,.vt,.fchip,.peek,.day{transition:transform .12s ease, background-color .2s, color .2s, border-color .2s}
+  .btn:active,.vt:active,.fchip:active,.peek:active,.day:active{transform:scale(.96)}
+  /* 저장 후 버튼 영역 살짝 반짝 */
+  .actions.pulse{animation:pulse .5s ease}
+  @keyframes pulse{0%{transform:scale(1)}40%{transform:scale(1.02)}100%{transform:scale(1)}}
+  /* 02 주/월 탭 */
+  .viewtabs{position:relative;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+  .viewtabs .vt{position:relative;z-index:1;border:0;background:none}
+  .viewtabs .vt.on{background:none;color:var(--bg)}
+  .vpill{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:9px;background:var(--ink);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+  .viewtabs.m .vpill{transform:translateX(calc(100% - 3px))}
+  @media (prefers-reduced-motion: reduce){ .fold,.chev,.vpill,.toast,.btn,.vt,.fchip,.peek,.day{transition:none} .actions.pulse{animation:none} }
   .login{max-width:360px;margin:60px auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}
   .login input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px;margin-bottom:10px}
   .login button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;font-weight:700}
@@ -118,7 +147,7 @@
 <div class="wrap hidden" id="main">
   <div class="top"><div class="brand">NARINSOOM · STAFF</div><div><span class="brand" id="clock"></span> <button class="logout" id="logout">잠금</button></div></div>
   <h1>입실 현황</h1>
-  <div class="viewtabs" id="viewtabs"><button class="vt on" data-v="week">주</button><button class="vt" data-v="month">월</button></div>
+  <div class="viewtabs" id="viewtabs"><i class="vpill" aria-hidden="true"></i><button class="vt on" data-v="week">주</button><button class="vt" data-v="month">월</button></div>
   <div class="weekbar"><button class="nav" id="prev">‹</button><span id="weekLabel"></span><button class="nav" id="next">›</button></div>
   <div class="weekhead hidden" id="weekhead"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
   <div class="week" id="week"></div>
@@ -231,6 +260,8 @@ async function load(){
   render();
 }
 
+// 펼침 상태를 기억 (새로고침 1분마다 해도 유지)
+const OPEN = new Set(), CLOSED = new Set();
 function render(){
   renderWeek();
   const today = staying(sel).sort((a,b)=>ORDER.indexOf(a.room)-ORDER.indexOf(b.room));
@@ -244,7 +275,12 @@ function render(){
     const noContact = !r.contact_phone && !r.pms_phone && !(a && a.phone);
     const callNow = !a && !noContact && r.checkin===todayStr && new Date().getHours() >= 13;
     const entryUrl = `../?c=${encodeURIComponent(r.code)}&staff=1`;
-    return `<div class="card ${a?"done":"pending"} ${callNow?"call":""}">
+    // 손볼 게 없는 카드(응답 완료 + 받을 돈 없음/입금 완료)는 기본으로 접어 둠. 누르면 펼침
+    const settled = a && (!c.total || r.paid) && !noContact;
+    const open = OPEN.has(r.id) || (!settled && !CLOSED.has(r.id));
+    const peek = a ? [`${a.people}명`, a.pets?`반려견 ${a.pets}`:null, `입실 ${a.time}`, `숯불 ${bbqOn(r, sel)||"안 함"}`].filter(Boolean).join(" · ") : "아직 응답 없음";
+    const peekAmt = a ? (c.total ? `${won(c.total)}${r.paid?" ✓":""}` : "0원") : "";
+    return `<div class="card ${a?"done":"pending"} ${callNow?"call":""} ${open?"open":""}" data-card="${r.id}">
       <div class="row1"><span class="room">${esc(r.room)}</span>
         <span class="badges">${noContact?`<span class="badge nocontact">📵 연락처 없음</span>`:""}${r.nights>1?`<span class="badge multi">연박</span>`:""}<span class="badge ${a?"ok":callNow?"call":"wait"}">${a?"응답 완료":callNow?"📞 전화 필요":"미응답"}</span></span></div>
       ${r.nights>1 ? `<div class="stay">${r.nights}박 중 ${nightNo(r, sel)}일째 · ${md(r.checkin)} 입실 → ${md(addDays(r.checkin, r.nights))} 퇴실</div>` : ""}
@@ -254,6 +290,8 @@ function render(){
         if(real) return ` · <a class="tel" href="tel:${esc(real)}">📞 ${esc(real)}</a>`;
         if(r.pms_phone) return ` · <a class="tel" href="tel:${esc(r.pms_phone)}">📞 ${esc(r.pms_phone)}</a> <span class="nophone">(안심번호)</span>`;
         return ` · <span class="nophone">번호 없음</span>`; })()}</div>
+      <button class="peek" data-toggle="${r.id}" aria-expanded="${open}"><span class="pk">${esc(peek)}</span>${peekAmt?`<b class="pk-amt ${r.paid?"ok":""}">${esc(peekAmt)}</b>`:""}<span class="pk-close">접기</span><i class="chev" aria-hidden="true"></i></button>
+      <div class="fold"><div class="fin">
       ${noContact ? `<div class="memo nocontactmemo">📵 신비서에 연락처가 없어 문자를 보낼 수 없어요. 도착하시면 「답변 고치기」로 인원·숯불과 <b>휴대폰 번호</b>를 받아 넣어 주세요.${r.room==="별채"?" <b>별채 주소(용문산로 148-6)를 모르실 수 있으니 본채로 오시면 안내해 주세요.</b>":""}</div>` : ""}
       ${r.source==="block" ? `<div class="memo blockmemo">📌 방막기 메모: ${esc(r.pms_memo||"")}</div>`
         : r.pms_memo ? `<div class="memo">📋 ${esc(r.pms_memo)}</div>` : ""}
@@ -276,7 +314,7 @@ function render(){
         </div>
         <div class="actions">
           ${c.total ? `<button class="btn ${r.paid?"paid":""}" data-pay="${r.id}">${r.paid?"✓ 입금 확인됨":"입금 확인"}</button>
-          ${r.paid ? "" : `<button class="btn ${r.fee_hold?"hold":""}" data-hold="${r.id}">${r.fee_hold?"⏸ 문자 보류 중":"추가요금 문자 보류"}</button>`}` : ""}
+          ${r.paid ? "" : `<button class="btn ${r.fee_hold?"hold":""}" data-hold="${r.id}">${r.fee_hold?"⏸ 보류 중":"문자 보류"}</button>`}` : ""}
           <a class="btn link edit" href="${entryUrl}" target="_blank">✏️ 답변 고치기</a>
         </div>
       ` : `${(r.memo_people != null || r.bbq_prepaid) ? `
@@ -290,11 +328,19 @@ function render(){
         <div class="memo">메모로 확인된 내용입니다. 입실 시간 등은 손님 응답을 기다리는 중입니다.</div>` :
         `<div class="memo">아직 손님 응답이 없습니다.${callNow?" 전화로 확인 후 직접 입력해 주세요.":""}</div>`}
         <div class="actions"><a class="btn link primary" href="${entryUrl}" target="_blank">✏️ 직접 입력</a></div>`}
+      </div></div>
     </div>`;
   }).join("");
 }
 
-function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2000); }
+let toastTimer;
+function toast(msg, undo){
+  const t=$("toast"); clearTimeout(toastTimer);
+  t.innerHTML = `<span>${esc(msg)}</span>${undo?`<button class="undo">되돌리기</button>`:""}`;
+  t.classList.add("show");
+  if(undo) t.querySelector(".undo").onclick = () => { t.classList.remove("show"); undo(); };
+  toastTimer = setTimeout(()=>t.classList.remove("show"), undo ? 5000 : 2000);
+}
 
 // ── 달력: 주 보기(7칸) / 월 보기(한 달 전체), ‹ › 로 이동 ──
 function renderWeek(){
@@ -343,6 +389,7 @@ $("viewtabs").onclick = e=>{
   const b=e.target.closest(".vt"); if(!b || b.dataset.v===view) return;
   view = b.dataset.v;
   document.querySelectorAll(".vt").forEach(x=>x.classList.toggle("on", x===b));
+  $("viewtabs").classList.toggle("m", view==="month");
   if(view==="month") monthStart = sel.slice(0,8)+"01"; else weekStart = mondayOf(sel);
   try { localStorage.setItem("narinsoom_view", view); } catch {}
   load();
@@ -351,20 +398,31 @@ $("filter").onclick = e=>{
   const b=e.target.closest(".fchip"); if(!b) return;
   filter=b.dataset.f; document.querySelectorAll(".fchip").forEach(x=>x.classList.toggle("on",x===b)); render();
 };
-// 입금 확인 토글 → DB 저장
-$("list").onclick = async e=>{
-  const hold=e.target.closest("[data-hold]");
-  if(hold){
-    const r=DATA.find(x=>x.id===hold.dataset.hold); const v=!r.fee_hold;
-    const { error } = await sb.rpc("staff_set_hold", { p_token: memToken, p_id: r.id, p_hold: v });
-    if(error){ if(String(error.message).includes("invalid_token")) return showLogin(); return toast("저장 실패: " + error.message); }
-    r.fee_hold=v; render(); return toast(v ? "20시 추가요금 문자에서 제외합니다" : "보류를 풀었습니다");
-  }
-  const pay=e.target.closest("[data-pay]"); if(!pay) return;
-  const r=DATA.find(x=>x.id===pay.dataset.pay); const v=!r.paid;
+// 입금 확인 / 문자 보류 → DB 저장 (잘못 눌렀으면 5초 안에 '되돌리기')
+async function setHold(r, v, undoable=true){
+  const { error } = await sb.rpc("staff_set_hold", { p_token: memToken, p_id: r.id, p_hold: v });
+  if(error){ if(String(error.message).includes("invalid_token")) return showLogin(); return toast("저장 실패: " + error.message); }
+  r.fee_hold=v; render(); pulse(r.id);
+  toast(v ? `${r.room} 20시 추가요금 문자를 보류했어요` : `${r.room} 보류를 풀었어요`, undoable ? () => setHold(r, !v, false) : null);
+}
+async function setPaid(r, v, undoable=true){
   const { error } = await sb.rpc("staff_set_paid", { p_token: memToken, p_id: r.id, p_paid: v });
   if(error){ if(String(error.message).includes("invalid_token")) return showLogin(); return toast("저장 실패: " + error.message); }
-  r.paid=v; render(); toast(v ? "입금 확인 저장됨" : "입금 확인 취소됨");
+  r.paid=v; render(); pulse(r.id);
+  toast(v ? `${r.room} 입금 확인했어요` : `${r.room} 입금 확인을 취소했어요`, undoable ? () => setPaid(r, !v, false) : null);
+}
+function pulse(id){ const el=document.querySelector(`[data-card="${id}"] .actions`); if(el){ el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse"); } }
+$("list").onclick = e=>{
+  const tg=e.target.closest("[data-toggle]");
+  if(tg){
+    const id=tg.dataset.toggle, card=tg.closest(".card"), willOpen=!card.classList.contains("open");
+    card.classList.toggle("open", willOpen); tg.setAttribute("aria-expanded", willOpen);
+    (willOpen?OPEN:CLOSED).add(id); (willOpen?CLOSED:OPEN).delete(id); return;
+  }
+  const hold=e.target.closest("[data-hold]");
+  if(hold){ const r=DATA.find(x=>x.id===hold.dataset.hold); return setHold(r, !r.fee_hold); }
+  const pay=e.target.closest("[data-pay]"); if(!pay) return;
+  const r=DATA.find(x=>x.id===pay.dataset.pay); setPaid(r, !r.paid);
 };
 
 // ── 비밀번호 ──
@@ -391,7 +449,7 @@ $("loginBox").onsubmit = e => { e.preventDefault(); tryLogin(); };
 $("pin").oninput = e => { e.target.value = e.target.value.replace(/\D/g,"").slice(0,4); if(e.target.value.length===4) tryLogin(); };
 $("logout").onclick = async ()=>{ await sb.rpc("staff_logout", { p_token: memToken }); showLogin(); };
 
-try { if(localStorage.getItem("narinsoom_view")==="month"){ view="month"; document.querySelectorAll(".vt").forEach(x=>x.classList.toggle("on", x.dataset.v==="month")); } } catch {}
+try { if(localStorage.getItem("narinsoom_view")==="month"){ view="month"; document.querySelectorAll(".vt").forEach(x=>x.classList.toggle("on", x.dataset.v==="month")); $("viewtabs").classList.add("m"); } } catch {}
 if(memToken) showMain(); else showLogin();
 setInterval(()=>{ if(!$("main").classList.contains("hidden")) load(); }, 60000);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && !$("main").classList.contains("hidden")) load(); });

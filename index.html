@@ -56,7 +56,6 @@
   .chips{display:flex;flex-wrap:wrap;gap:8px}
   .chip{min-height:46px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--paper);
     color:var(--ink);font:inherit;font-size:15px;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
-  .chip:active{transform:scale(.97)}
   .chip.on{background:var(--pine);border-color:var(--pine);color:#fff}
   @media (prefers-color-scheme: dark){.chip.on{background:var(--accent);border-color:var(--accent);color:#0F1714}}
   .chip:focus-visible,.submit:focus-visible,.timein:focus-visible,textarea:focus-visible{outline:3px solid var(--hinoki);outline-offset:2px}
@@ -86,6 +85,16 @@
     font:inherit;font-size:17px;font-weight:700;cursor:pointer}
   @media (prefers-color-scheme: dark){.submit{background:var(--accent);color:#0F1714}}
   .submit:disabled{background:var(--line);color:var(--stone);cursor:default}
+  .submit{transition:background-color .3s, color .3s, transform .12s}
+  .submit:not(:disabled):active{transform:scale(.97)}
+  .submit.tick{animation:tick .35s cubic-bezier(.2,.8,.2,1)}
+  @keyframes tick{0%{transform:translateY(0)}30%{transform:translateY(-3px)}100%{transform:translateY(0)}}
+  .submit.ready-pop{animation:readypop .45s cubic-bezier(.2,.8,.2,1)}
+  @keyframes readypop{0%{transform:scaleX(.94)}60%{transform:scaleX(1.02)}100%{transform:scaleX(1)}}
+  .chip:active{transform:scale(.94)}
+  .chip.on{animation:chipon .22s ease}
+  @keyframes chipon{0%{transform:scale(.94)}100%{transform:scale(1)}}
+  @media (prefers-reduced-motion: reduce){.submit.tick,.submit.ready-pop,.chip.on{animation:none}}
 
   /* 완료·안내 화면 */
   .done{text-align:center;padding:44px 22px;margin:24px 12px;background:var(--paper);border-radius:20px}
@@ -304,7 +313,14 @@ function start(rsv){
     const ok = state.people && filled("time") && bbqDone && (!R.pet || state.pet!==null) && phoneDone;
     $("submit").disabled = !ok;
     const left = [!state.people, R.pet && state.pet===null, !filled("time"), !bbqDone, !phoneDone].filter(Boolean).length;
-    $("submit").textContent = ok ? (rsv.answered ? "바뀐 내용 저장하기" : "보내기") : `남은 질문 ${left}개`;
+    const btn = $("submit"), label = ok ? (rsv.answered ? "바뀐 내용 저장하기" : "보내기") : `남은 질문 ${left}개`;
+    if(btn.textContent !== label){
+      // 03 숫자가 줄 때 톡 넘어가고, 08 다 고르면 버튼이 펼쳐지듯 바뀜
+      btn.classList.remove("tick","ready-pop"); void btn.offsetWidth;
+      if(ok && !btn.dataset.ready) btn.classList.add("ready-pop"); else if(!ok) btn.classList.add("tick");
+      btn.dataset.ready = ok ? "1" : "";
+      btn.textContent = label;
+    }
   };
 
   document.querySelectorAll(".chips").forEach(g=>{
