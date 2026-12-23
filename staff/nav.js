@@ -16,7 +16,7 @@
   .snav a:hover{background:var(--bg)}
   .snav a.on{background:var(--accent);color:#fff}
   .snav-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:29;opacity:0;pointer-events:none;transition:opacity .2s}
-  .menubtn{display:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;width:36px;height:36px;font-size:18px;margin-right:8px;flex:0 0 auto}
+  .menubtn{display:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;width:44px;height:44px;font-size:18px;margin-right:8px;flex:0 0 auto}
   @media (min-width:900px){ body{padding-left:208px} }
   @media (max-width:899px){
     .snav{transform:translateX(-100%);box-shadow:4px 0 20px rgba(0,0,0,.15)}
