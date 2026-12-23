@@ -63,6 +63,15 @@
   .chips.grid .chip{padding:10px 0;text-align:center}
   .chips.grid.gamechips{grid-template-columns:repeat(2,1fr)}
   .chips.grid.gamechips .chip{padding:10px 8px}
+  .segs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+  .chip.seg{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 4px;line-height:1.3}
+  .chip.seg small{font-size:12px;font-weight:400;opacity:.75}
+  .segs:has(.seg.on) + .chips{animation:fadein .2s ease}
+  @keyframes fadein{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  .sum{list-style:none;margin:14px 0;padding:0;text-align:left;background:var(--mist);border-radius:14px}
+  .sum li{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-top:1px solid var(--line);font-size:15px}
+  .sum li:first-child{border-top:0}
+  .sum li span{color:var(--stone)} .sum li b{font-weight:500;text-align:right}
   .nightq{font-size:14px;font-weight:700;margin:16px 0 8px;color:var(--ink);display:flex;align-items:center;gap:8px}
   .nightq::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--hinoki)}
   .nightq:first-of-type{margin-top:4px}
@@ -102,7 +111,7 @@
   .done h2{font-family:"Gowun Batang",serif;font-size:26px;margin:8px 0}
   .done p{color:var(--stone)}
   .modal{position:fixed;inset:0;background:rgba(15,33,28,.55);display:flex;align-items:flex-end;justify-content:center;z-index:10;animation:fade .2s}
-  .sheet{background:var(--paper);width:100%;max-width:460px;border-radius:24px 24px 0 0;padding:30px 22px calc(22px + env(safe-area-inset-bottom));text-align:center;animation:up .28s cubic-bezier(.2,.8,.2,1)}
+  .sheet{background:var(--paper);width:100%;max-width:460px;max-height:92vh;overflow-y:auto;border-radius:24px 24px 0 0;padding:30px 22px calc(22px + env(safe-area-inset-bottom));text-align:center;animation:up .28s cubic-bezier(.2,.8,.2,1)}
   .sheet h2{font-family:"Gowun Batang",serif;font-size:28px;margin:6px 0 4px}
   .sheet p{color:var(--stone);margin:0 0 16px}
   .addr{background:var(--mist);border-radius:14px;padding:14px;font-size:15px;font-weight:500;margin-bottom:14px}
@@ -177,7 +186,13 @@ function start(rsv){
   // 30분 단위 시간 목록 만들기 (예: 15:00 ~ 21:00)
   const slots = (from, to) => { const a=[]; for(let m=from*60; m<=to*60; m+=30) a.push(`${String(Math.floor(m/60)).padStart(2,"0")}:${m%60?"30":"00"}`); return a; };
   // 입실 15:00~21:00, 숯불 17:00~20:00 (모든 객실 동일)
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const times = slots(15,21);
+  // 13개 시간 버튼을 한 번에 보여 주지 않고, 시간대를 먼저 고르게 함
+  const TRANGES = [{label:"오후 3~5시", sub:"15:00~16:30", from:"15:00", to:"16:30"},
+                   {label:"오후 5~7시", sub:"17:00~18:30", from:"17:00", to:"18:30"},
+                   {label:"저녁 7~9시", sub:"19:00~21:00", from:"19:00", to:"21:00"}];
+  let trange = null;
   const bbqTimes = slots(17,20);
   const LIMIT = { time:["15:00","21:00"], bbq:["17:00","20:00"] };
   // 미리 선택해 두지 않음: 손님이 확인 없이 넘어가는 실수 방지
@@ -235,7 +250,8 @@ function start(rsv){
 
     <div class="card">
       <div class="q">입실 예정 시간</div>
-      <div class="chips grid" data-key="time">${times.map(t=>`<button class="chip" data-v="${t}">${t}</button>`).join("")}<button class="chip" data-v="직접" data-custom="timeIn">직접 입력</button></div>
+      <div class="segs" id="trange" role="group" aria-label="도착 시간대">${TRANGES.map((g,i)=>`<button type="button" class="chip seg" data-r="${i}">${g.label}<small>${g.sub}</small></button>`).join("")}</div>
+      <div class="chips grid" data-key="time">${times.map(t=>`<button class="chip" data-v="${t}" data-g="${TRANGES.findIndex(g=>t>=g.from&&t<=g.to)}">${t}</button>`).join("")}<button class="chip" data-v="직접" data-custom="timeIn">직접 입력</button></div>
       <input type="time" id="timeIn" class="hidden timein" min="15:00" max="21:00" step="300">
       <div id="timeErr" class="hidden err">입실은 15:00~21:00 사이로 선택해 주세요.</div>
       <div class="hint">${R.selfCheckin ? "별채는 셀프 체크인입니다 · 입실 마감 21:00" : "입실 마감 21:00 (늦어지면 미리 연락 부탁드립니다)"}</div>
@@ -299,6 +315,9 @@ function start(rsv){
     });
     // '직접 입력'을 고른 경우에만 시간 입력칸 표시
     $("timeIn").classList.toggle("hidden", state.time!=="직접");
+    if(trange === null && state.time && state.time !== "직접") trange = TRANGES.findIndex(g=>state.time>=g.from&&state.time<=g.to);
+    document.querySelectorAll("#trange .seg").forEach(b=>{ const on = String(trange)===b.dataset.r; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    document.querySelectorAll('[data-key="time"] .chip[data-g]').forEach(c=>c.classList.toggle("hidden", String(trange)!==c.dataset.g));
     if(!MULTI) $("bbqIn").classList.toggle("hidden", state.bbq!=="직접");
     // 직접 입력한 시간은 허용 범위 안일 때만 인정 ("HH:MM" 문자열은 크기 비교 가능)
     const inRange = k => custom[k] && custom[k]>=LIMIT[k][0] && custom[k]<=LIMIT[k][1];
@@ -337,6 +356,12 @@ function start(rsv){
   $("timeIn").oninput = e => { custom.time = e.target.value; render(); };
   if(!MULTI) $("bbqIn").oninput  = e => { custom.bbq  = e.target.value; render(); };
   $("memo").oninput = e => state.memo = e.target.value;
+  $("trange").onclick = e => { const b = e.target.closest(".seg"); if(!b) return;
+    trange = Number(b.dataset.r);
+    const g = TRANGES[trange], inG = t => t >= g.from && t <= g.to;
+    if(state.time && state.time !== "직접" && !inG(state.time)) state.time = null;
+    if(state.time === "직접" && custom.time && !inG(custom.time)){ state.time = null; custom.time = ""; $("timeIn").value = ""; }
+    render(); };
   if(GAME_ROOM) $("gameEtc").oninput = e => gameEtc = e.target.value.trim();
   // 숫자만 입력해도 자동으로 하이픈(-) 넣기
   if(rsv.needPhone){
@@ -373,16 +398,24 @@ function start(rsv){
       alert("저장하지 못했습니다: " + (error.message || "잠시 후 다시 시도해 주세요") + `\n문의: ${CONFIG.phone}`);
       return;
     }
+    // 보낸 내용 요약 (잘못 골랐으면 바로 알아채도록)
+    const SUM = [["인원", `${state.people}명`],
+      R.pet ? ["반려견", Number(state.pet) ? `${state.pet}마리` : "없음"] : null,
+      ["입실", t],
+      ["숯불", MULTI ? days.map(d => `${shortDate(d.date)} ${d.time || "안 함"}`).join(", ") : (q==="안 함" ? "안 함" : q)],
+      GAME_ROOM ? ["게임", [...games, gameEtc].filter(Boolean).join(", ") || "선택 안 함"] : null,
+      rsv.needPhone ? ["연락처", state.phone] : null].filter(Boolean);
+    const SUM_HTML = `<ul class="sum">${SUM.map(([k,v])=>`<li><span>${k}</span><b>${esc(v)}</b></li>`).join("")}</ul>`;
     if(STAFF_MODE){  // 직원은 손님용 감사 팝업 대신 저장 확인만
       app.innerHTML = `<div class="card done"><div class="big">✅</div><h2>저장했습니다</h2>
-        <p>${rsv.room} 응답이 직원 화면에 반영됐습니다.<br>이 창을 닫고 직원 화면으로 돌아가세요.</p>
+        <p>${rsv.room} 응답이 직원 화면에 반영됐습니다.<br>이 창을 닫고 직원 화면으로 돌아가세요.</p>${SUM_HTML}
         <button class="submit" onclick="window.close()">창 닫기</button></div>`;
       return;
     }
     // 뒤 화면: 완료 카드 (팝업을 닫아도 지도 버튼은 계속 보이게)
     app.innerHTML = `<div class="card done"><div class="big">🌿</div>
       <h2>잘 받았어요</h2><p>${rsv.room} 입실 준비에 반영할게요.<br>바뀐 내용이 있으면 같은 링크로 다시 보내 주세요.</p>
-      ${ANNEX_WARN}<a class="mapbtn" href="${R.map}">네이버 지도로 길찾기</a></div>`;
+      ${SUM_HTML}${ANNEX_WARN}<a class="mapbtn" href="${R.map}">네이버 지도로 길찾기</a></div>`;
     // 팝업: 감사 인사 + 주소 + 지도 버튼
     const m = document.createElement("div");
     m.className = "modal";
@@ -390,6 +423,7 @@ function start(rsv){
       <div class="big">🌿</div>
       <h2>감사합니다!</h2>
       <p>${fmtDate(rsv.checkin)} ${rsv.room}에서 뵙겠습니다.</p>
+      ${SUM_HTML}
       ${ANNEX_WARN}
       <div class="addr">${R.addr}<button class="copy" id="copyAddr">주소 복사</button>${rsv.room==="별채" ? "<small>계곡·사우나는 본채에서 이용하실 수 있습니다 (차로 3분)</small>" : ""}</div>
       <a class="mapbtn" href="${R.map}">네이버 지도로 길찾기</a>

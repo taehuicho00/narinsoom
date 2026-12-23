@@ -29,7 +29,7 @@
   .legend{font-size:12px;color:var(--sub);margin:-4px 0 12px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
   .legend .rm{padding:0 3px}
   .rms{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;min-height:16px;margin-top:2px;padding:0 2px}
-  .rm{font-style:normal;font-size:10px;font-weight:700;line-height:14px;min-width:14px;border-radius:4px;background:var(--accent-soft);color:var(--accent)}
+  .rm{font-style:normal;font-size:12px;font-weight:700;line-height:17px;min-width:17px;border-radius:4px;background:var(--accent-soft);color:var(--accent)}
   .rm.w{background:var(--warn-soft);color:var(--warn)}
   .day.on .rm{background:rgba(255,255,255,.25);color:var(--bg)}
   .day{padding:8px 0;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:center;position:relative}
@@ -130,6 +130,24 @@
   .hint{font-size:12px;color:var(--sub);margin-top:10px;text-align:center}
   .logout{border:0;background:none;color:var(--sub);font-size:13px;text-decoration:underline;min-height:44px;padding:0 6px}
   .hidden{display:none !important}
+  .tools{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .search{flex:1 1 200px;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--sub)}
+  .search input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;outline:none}
+  .search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .unpaid{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid var(--warn);border-radius:12px;background:var(--warn-soft);color:var(--warn);font:inherit;font-size:14px;cursor:pointer}
+  .unpaid b{font-weight:700}
+  .results{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 6px 8px;margin-bottom:14px}
+  .resHead{display:flex;align-items:center;justify-content:space-between;padding:8px 10px}
+  .resClose{width:44px;height:44px;border:0;background:none;color:var(--sub);display:grid;place-items:center;cursor:pointer;margin:-8px -6px -8px 0}
+  .resClose .ic{width:20px;height:20px}
+  .res{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 10px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+  .res:active{background:var(--bg)}
+  .rd{flex:none;width:48px;font-weight:700;font-size:15px;text-align:center}
+  .rd small,.rm2 small{display:block;font-weight:400;font-size:12px;color:var(--sub)}
+  .rm2{flex:1;min-width:0} .rm2 b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ra{flex:none;display:flex;align-items:center;gap:4px;font-weight:700;font-size:14px;color:var(--sub)}
+  body.panel #viewtabs, body.panel .weekbar, body.panel #weekhead, body.panel #week, body.panel #legend, body.panel #filter, body.panel #list{display:none}
+  .memo .ic,.badge .ic,.btn .ic,.tel .ic,.err .ic{width:14px;height:14px;vertical-align:-2px}
 </style>
 </head>
 <body>
@@ -147,6 +165,14 @@
 <div class="wrap hidden" id="main" role="main">
   <div class="top"><div class="brand">NARINSOOM · STAFF</div><div><span class="brand" id="clock"></span> <button class="logout" id="logout">잠금</button></div></div>
   <h1>입실 현황</h1>
+  <div class="tools">
+    <label class="search"><span id="qic"></span><input id="q" type="search" placeholder="이름·전화번호로 찾기" autocomplete="off" aria-label="예약 검색"></label>
+    <button class="unpaid hidden" id="unpaidBtn" type="button"></button>
+  </div>
+  <section class="results hidden" id="results" aria-live="polite">
+    <div class="resHead"><b id="resTitle"></b><button class="resClose" id="resClose" type="button" aria-label="닫기"></button></div>
+    <div id="resList"></div>
+  </section>
   <div class="viewtabs" id="viewtabs"><i class="vpill" aria-hidden="true"></i><button class="vt on" data-v="week">주</button><button class="vt" data-v="month">월</button></div>
   <div class="weekbar"><button class="nav" id="prev">‹</button><span id="weekLabel"></span><button class="nav" id="next">›</button></div>
   <div class="weekhead hidden" id="weekhead"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
@@ -167,6 +193,7 @@
 <script src="./nav.js"></script>
 <script>
 const sb = supabase.createClient(CONFIG.url, CONFIG.key);
+if(!window.ic) window.ic = () => "";   // nav.js 를 못 불러와도 화면은 돌아가게
 const $ = id => document.getElementById(id);
 // 손님이 쓴 글(요청사항)을 화면에 넣을 때 HTML로 해석되지 않게 막기
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -251,13 +278,73 @@ async function load(){
     toast("불러오기 실패: " + error.message); return;
   }
   ROOMS = Object.fromEntries(data.rooms.map(x=>[x.name,x]));
-  DATA = data.reservations.map(r => {
-    const s = r.response;
-    return { ...r, answer: s ? { people:s.people, pets:s.pets, time:hm(s.checkin_time), bbq:hm(s.bbq_time), memo:s.memo, phone:s.phone,
-                    bbqDays: Array.isArray(s.bbq_days) && s.bbq_days.length ? s.bbq_days : null, games: s.games || null } : null };
-  });
+  DATA = data.reservations.map(mapRes);
+  const byId = new Map(DATA.map(r=>[r.id,r]));
+  ALL = ALL.map(r => byId.get(r.id) || r);      // 방금 받은 최신 정보로 덮어씀 (입금 확인 등)
+  loadAll();
   $("updated").textContent = `마지막 업데이트 ${new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})} · 1분마다 자동 새로고침`;
   render();
+}
+
+function mapRes(r){
+  const s = r.response;
+  return { ...r, answer: s ? { people:s.people, pets:s.pets, time:hm(s.checkin_time), bbq:hm(s.bbq_time), memo:s.memo, phone:s.phone,
+                  bbqDays: Array.isArray(s.bbq_days) && s.bbq_days.length ? s.bbq_days : null, games: s.games || null } : null };
+}
+// 미입금 전체·검색용: 지난 90일 ~ 1년 뒤까지 (5분에 한 번만 새로 받음)
+let ALL = [], allAt = 0, allSeq = 0, allErr = false;
+async function loadAll(force=false){
+  if(!force && Date.now() - allAt < 5*60*1000) return renderTools();
+  const seq = ++allSeq, startedAt = Date.now();
+  const { data, error } = await sb.rpc("staff_week", { p_token: memToken, p_from: addDays(todayStr,-90), p_to: addDays(todayStr,400) });
+  if(seq !== allSeq) return;                    // 더 새 요청이 있으면 이 응답은 버림
+  if(error){ allErr = true; return renderTools(); }
+  const fresh = new Map(DATA.map(r=>[r.id,r]));
+  ALL = data.reservations.map(mapRes).map(r => fresh.get(r.id) || r);
+  allAt = startedAt; allErr = false; renderTools();
+}
+const phoneOf = r => r.contact_phone || r.answer?.phone || r.pms_phone || "";
+const digits = v => String(v || "").replace(/\D/g, "");
+// 퇴실이 지났거나 머무는 중인데 받을 돈이 남은 손님
+function unpaidList(){
+  // 안내 문자가 나갔거나 이미 퇴실한 손님만 (오늘 입실해서 아직 20시 안내 전인 손님은 빼기)
+  const out = r => { const co = addDays(r.checkin, r.nights); return co < todayStr || (co === todayStr && new Date().getHours() >= 11); };
+  return ALL.filter(r => r.answer && (r.fee_sent_at || out(r)) && calcCharges(r).total > 0 && !r.paid)
+            .sort((a,b) => a.checkin.localeCompare(b.checkin));
+}
+function renderTools(){
+  const u = unpaidList(), sum = u.reduce((t,r)=>t+calcCharges(r).total, 0);
+  $("unpaidBtn").classList.toggle("hidden", !u.length && !allErr);
+  if(allErr && !allAt){ $("unpaidBtn").innerHTML = `${ic("alert")} 전체 목록을 못 불러왔어요 · 다시 시도`; return; }
+  $("unpaidBtn").innerHTML = `${ic("wallet")} 미입금 <b>${u.length}명</b> · ${won(sum)}`;
+  if(!$("results").classList.contains("hidden")) renderResults();
+}
+let panel = null;   // "unpaid" | "search"
+function openPanel(kind){ panel = kind; $("results").classList.remove("hidden"); document.body.classList.add("panel"); renderResults(); }
+function closePanel(){ panel = null; $("results").classList.add("hidden"); document.body.classList.remove("panel"); $("q").value = ""; }
+function renderResults(){
+  const raw = $("q").value.trim(), q = raw.replace(/[-\s]/g,"").toLowerCase();
+  let rows, title;
+  if(panel === "search"){
+    const dist = r => Math.abs(new Date(r.checkin) - new Date(todayStr));
+    rows = !q ? [] : ALL.filter(r => {
+        const txt = [r.guest_name, r.contact_name, r.room, r.pms_memo].join(" ").replace(/\s/g,"").toLowerCase();
+        const tel = [r.contact_phone, r.answer?.phone, r.pms_phone].map(digits).join(" ");
+        return txt.includes(q) || (/^\d+$/.test(q) && tel.includes(q));
+      }).sort((a,b) => dist(a) - dist(b) || (b.checkin >= todayStr) - (a.checkin >= todayStr));
+    title = q ? `‘${raw}’ 검색 결과 ${rows.length}건` : "이름·전화번호·호실로 찾기";
+  } else {
+    rows = unpaidList();
+    title = `미입금 ${rows.length}명 · ${won(rows.reduce((t,r)=>t+calcCharges(r).total,0))}`;
+  }
+  $("resTitle").textContent = title;
+  $("resList").innerHTML = (panel === "search" ? rows.slice(0,60) : rows).map(r => {
+    const c = calcCharges(r), st = !r.answer ? "미응답" : c.total ? (r.paid ? "입금 완료" : r.fee_sent_at ? "문자 보냄" : "문자 안 감") : "추가요금 없음";
+    return `<button class="res" data-go="${r.checkin}" data-id="${r.id}">
+      <span class="rd">${md(r.checkin)}<small>${r.nights}박</small></span>
+      <span class="rm2"><b>${esc(r.room)} ${esc(r.contact_name || r.guest_name || "이름 미기재")}</b><small>${esc(phoneOf(r) || "번호 없음")} · ${st}</small></span>
+      <span class="ra">${c.total ? won(c.total) : ""}${ic("chev")}</span></button>`;
+  }).join("") || `<div class="empty">${panel==="search" && q ? "찾는 예약이 없습니다." : panel==="search" ? "" : "미입금 손님이 없습니다."}</div>`;
 }
 
 // 펼침 상태를 기억 (새로고침 1분마다 해도 유지)
@@ -279,22 +366,22 @@ function render(){
     const settled = a && (!c.total || r.paid) && !noContact;
     const open = OPEN.has(r.id) || (!settled && !CLOSED.has(r.id));
     const peek = a ? [`${a.people}명`, a.pets?`반려견 ${a.pets}`:null, `입실 ${a.time}`, `숯불 ${bbqOn(r, sel)||"안 함"}`].filter(Boolean).join(" · ") : "아직 응답 없음";
-    const peekAmt = a ? (c.total ? `${won(c.total)}${r.paid?" ✓":""}` : "0원") : "";
+    const peekAmt = a ? (c.total ? won(c.total) : "0원") : "";
     return `<div class="card ${a?"done":"pending"} ${callNow?"call":""} ${open?"open":""}" data-card="${r.id}">
       <div class="row1"><span class="room">${esc(r.room)}</span>
-        <span class="badges">${noContact?`<span class="badge nocontact">📵 연락처 없음</span>`:""}${r.nights>1?`<span class="badge multi">연박</span>`:""}<span class="badge ${a?"ok":callNow?"call":"wait"}">${a?"응답 완료":callNow?"📞 전화 필요":"미응답"}</span></span></div>
+        <span class="badges">${noContact?`<span class="badge nocontact">${ic("nophone")} 연락처 없음</span>`:""}${r.nights>1?`<span class="badge multi">연박</span>`:""}<span class="badge ${a?"ok":callNow?"call":"wait"}">${a?"응답 완료":callNow?`${ic("phone")} 전화 필요`:"미응답"}</span></span></div>
       ${r.nights>1 ? `<div class="stay">${r.nights}박 중 ${nightNo(r, sel)}일째 · ${md(r.checkin)} 입실 → ${md(addDays(r.checkin, r.nights))} 퇴실</div>` : ""}
       <div class="who">${esc(r.guest_name|| (r.source==="block" ? "이름 미기재" : ""))} · ${r.nights}박${(()=>{ // 손님이 준 실번호 > PMS 실번호 > 안심번호 순
-        if(r.contact_phone) return ` · <a class="tel" href="tel:${esc(r.contact_phone)}">📞 ${esc(r.contact_phone)}</a>${r.contact_name ? ` (${esc(r.contact_name)})` : ""}`;
+        if(r.contact_phone) return ` · <a class="tel" href="tel:${esc(r.contact_phone)}">${ic("phone")} ${esc(r.contact_phone)}</a>${r.contact_name ? ` (${esc(r.contact_name)})` : ""}`;
         const real = a?.phone || (!r.need_phone && r.pms_phone);
-        if(real) return ` · <a class="tel" href="tel:${esc(real)}">📞 ${esc(real)}</a>`;
-        if(r.pms_phone) return ` · <a class="tel" href="tel:${esc(r.pms_phone)}">📞 ${esc(r.pms_phone)}</a> <span class="nophone">(안심번호)</span>`;
+        if(real) return ` · <a class="tel" href="tel:${esc(real)}">${ic("phone")} ${esc(real)}</a>`;
+        if(r.pms_phone) return ` · <a class="tel" href="tel:${esc(r.pms_phone)}">${ic("phone")} ${esc(r.pms_phone)}</a> <span class="nophone">(안심번호)</span>`;
         return ` · <span class="nophone">번호 없음</span>`; })()}</div>
-      <button class="peek" data-toggle="${r.id}" aria-expanded="${open}"><span class="pk">${esc(peek)}</span>${peekAmt?`<b class="pk-amt ${r.paid?"ok":""}">${esc(peekAmt)}</b>`:""}<span class="pk-close">접기</span><i class="chev" aria-hidden="true"></i></button>
+      <button class="peek" data-toggle="${r.id}" aria-expanded="${open}"><span class="pk">${esc(peek)}</span>${peekAmt?`<b class="pk-amt ${r.paid?"ok":""}">${esc(peekAmt)}${r.paid?ic("check"):""}</b>`:""}<span class="pk-close">접기</span><i class="chev" aria-hidden="true"></i></button>
       <div class="fold"><div class="fin">
-      ${noContact ? `<div class="memo nocontactmemo">📵 신비서에 연락처가 없어 문자를 보낼 수 없어요. 도착하시면 「답변 고치기」로 인원·숯불과 <b>휴대폰 번호</b>를 받아 넣어 주세요.${r.room==="별채"?" <b>별채 주소(용문산로 148-6)를 모르실 수 있으니 본채로 오시면 안내해 주세요.</b>":""}</div>` : ""}
-      ${r.source==="block" ? `<div class="memo blockmemo">📌 방막기 메모: ${esc(r.pms_memo||"")}</div>`
-        : r.pms_memo ? `<div class="memo">📋 ${esc(r.pms_memo)}</div>` : ""}
+      ${noContact ? `<div class="memo nocontactmemo">${ic("nophone")} 신비서에 연락처가 없어 문자를 보낼 수 없어요. 도착하시면 「답변 고치기」로 인원·숯불과 <b>휴대폰 번호</b>를 받아 넣어 주세요.${r.room==="별채"?" <b>별채 주소(용문산로 148-6)를 모르실 수 있으니 본채로 오시면 안내해 주세요.</b>":""}</div>` : ""}
+      ${r.source==="block" ? `<div class="memo blockmemo">${ic("pin")} 방막기 메모: ${esc(r.pms_memo||"")}</div>`
+        : r.pms_memo ? `<div class="memo">${ic("memo")} ${esc(r.pms_memo)}</div>` : ""}
       ${a ? `
         <div class="grid">
           <div><small>인원</small><b>${a.people}명</b></div>
@@ -303,19 +390,19 @@ function render(){
           <div><small>${r.nights>1?"오늘 숯불":"숯불"}</small><b>${bbqOn(r, sel)||"안 함"}</b></div>
         </div>
         ${r.nights>1 ? `<div class="bbqdays">숯불 일정: ${a.bbqDays
-            ? a.bbqDays.map(b=>`${md(b.date)} <b>${b.time||"안 함"}</b>`).join(" · ")
+            ? a.bbqDays.map(b=>`${md(b.date)} <b>${esc(b.time||"안 함")}</b>`).join(" · ")
             : `${md(r.checkin)} <b>${a.bbq||"안 함"}</b> · 이후 날짜는 답변 없음 (예전 양식)`}</div>` : ""}
-        ${(r.room==="1호실"||r.room==="별채") ? `<div class="memo games">🎮 ${a.games ? esc(a.games) : "게임 선택 없음"}</div>` : ""}
-        ${a.memo?`<div class="memo">💬 ${esc(a.memo)}</div>`:""}
-        ${c.error?`<div class="err">⚠ ${esc(c.error)}</div>`:""}
+        ${(r.room==="1호실"||r.room==="별채") ? `<div class="memo games">${ic("game")} ${a.games ? esc(a.games) : "게임 선택 없음"}</div>` : ""}
+        ${a.memo?`<div class="memo">${ic("msg")} ${esc(a.memo)}</div>`:""}
+        ${c.error?`<div class="err">${ic("alert")} ${esc(c.error)}</div>`:""}
         <div class="fee">
           ${c.items.length ? c.items.map(([l,v])=>`<div class="line"><span>${l}</span><span>${won(v)}</span></div>`).join("") : `<div class="line"><span>추가요금 없음</span><span>0원</span></div>`}
           ${c.items.length?`<div class="tot"><span>추가요금 합계</span><span>${won(c.total)}</span></div>`:""}
         </div>
         <div class="actions">
-          ${c.total ? `<button class="btn ${r.paid?"paid":""}" data-pay="${r.id}">${r.paid?"✓ 입금 확인됨":"입금 확인"}</button>
-          ${r.paid ? "" : `<button class="btn ${r.fee_hold?"hold":""}" data-hold="${r.id}">${r.fee_hold?"⏸ 보류 중":"문자 보류"}</button>`}` : ""}
-          <a class="btn link edit" href="${entryUrl}" target="_blank">✏️ 답변 고치기</a>
+          ${c.total ? `<button class="btn ${r.paid?"paid":""}" data-pay="${r.id}">${r.paid?`${ic("check")} 입금 확인됨`:"입금 확인"}</button>
+          ${r.paid ? "" : `<button class="btn ${r.fee_hold?"hold":""}" data-hold="${r.id}">${r.fee_hold?`${ic("pause")} 보류 중`:"문자 보류"}</button>`}` : ""}
+          <a class="btn link edit" href="${entryUrl}" target="_blank">${ic("edit")} 답변 고치기</a>
         </div>
       ` : `${(r.memo_people != null || r.bbq_prepaid) ? `
         <div class="grid">
@@ -327,7 +414,7 @@ function render(){
         ${(()=>{ const c2 = calcCharges(r); return c2.items.length ? `<div class="fee">${c2.items.map(([l,v])=>`<div class="line"><span>${l}</span><span>${won(v)}</span></div>`).join("")}<div class="tot"><span>메모 기준 추가요금</span><span>${won(c2.total)}</span></div></div>` : ""; })()}
         <div class="memo">메모로 확인된 내용입니다. 입실 시간 등은 손님 응답을 기다리는 중입니다.</div>` :
         `<div class="memo">아직 손님 응답이 없습니다.${callNow?" 전화로 확인 후 직접 입력해 주세요.":""}</div>`}
-        <div class="actions"><a class="btn link primary" href="${entryUrl}" target="_blank">✏️ 직접 입력</a></div>`}
+        <div class="actions"><a class="btn link primary" href="${entryUrl}" target="_blank">${ic("edit")} 직접 입력</a></div>`}
       </div></div>
     </div>`;
   }).join("");
@@ -369,7 +456,21 @@ function renderWeek(){
       ${wait && view==="week"?'<span class="dot"></span>':""}<small>${"일월화수목금토"[w]}</small><b>${+d.slice(8)}</b>${info}</button>`;
   }).join("");
 }
-$("week").onclick = e=>{ const b=e.target.closest(".day"); if(!b) return; sel=b.dataset.day; render(); };
+$("week").onclick = e=>{ const b=e.target.closest(".day"); if(!b) return; sel=b.dataset.day; render();
+  // 월 보기에서는 날짜를 누르면 그날 목록으로 내려감
+  if(view==="month") $("filter").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"}); };
+$("qic").innerHTML = ic("search"); $("resClose").innerHTML = ic("x");
+$("q").addEventListener("input", ()=>{ if($("q").value.replace(/[-\s]/g,"")) { panel==="search" ? renderResults() : openPanel("search"); } else if(panel==="search") closePanel(); });
+$("q").addEventListener("keydown", e=>{ if(e.key==="Escape") closePanel(); });
+$("unpaidBtn").onclick = ()=> { if(allErr && !allAt) return loadAll(true); panel==="unpaid" ? closePanel() : ($("q").value="", openPanel("unpaid")); };
+$("resClose").onclick = closePanel;
+$("resList").onclick = e=>{
+  const b=e.target.closest("[data-go]"); if(!b) return;
+  const d=b.dataset.go, id=b.dataset.id; closePanel();
+  sel=d; OPEN.add(id); CLOSED.delete(id);
+  if(view==="month") monthStart=d.slice(0,8)+"01"; else weekStart=mondayOf(d);
+  load().then(()=>{ const el=document.querySelector(`[data-card="${id}"]`); if(el) el.scrollIntoView({block:"center"}); });
+};
 // 이동: 오늘이 들어 있으면 오늘, 아니면 첫날 선택
 function move(n){
   if(view==="week"){
@@ -408,7 +509,7 @@ async function setHold(r, v, undoable=true){
 async function setPaid(r, v, undoable=true){
   const { error } = await sb.rpc("staff_set_paid", { p_token: memToken, p_id: r.id, p_paid: v });
   if(error){ if(String(error.message).includes("invalid_token")) return showLogin(); return toast("저장 실패: " + error.message); }
-  r.paid=v; render(); pulse(r.id);
+  r.paid=v; const g=ALL.find(x=>x.id===r.id); if(g) g.paid=v; render(); renderTools(); pulse(r.id);
   toast(v ? `${r.room} 입금 확인했어요` : `${r.room} 입금 확인을 취소했어요`, undoable ? () => setPaid(r, !v, false) : null);
 }
 function pulse(id){ const el=document.querySelector(`[data-card="${id}"] .actions`); if(el){ el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse"); } }
