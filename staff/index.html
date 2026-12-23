@@ -89,7 +89,6 @@
   .revisit{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;color:#2f5ea8;font-weight:600}
   .revisit .ic{width:15px;height:15px;flex:none}
   .revisit small{font-weight:400;color:var(--sub);font-size:12px}
-  .revisit.maybe{color:var(--sub);font-weight:500}
   @media (prefers-color-scheme: dark){ .revisit{color:#9dbbea} }
   .stay{font-size:12px;color:var(--bad);font-weight:600;margin-top:2px}
   .memo.games{background:#eef0fb;color:#3b4a8a}
@@ -286,7 +285,7 @@ function mapRes(r){
                   bbqDays: Array.isArray(s.bbq_days) && s.bbq_days.length ? s.bbq_days : null, games: s.games || null } : null };
 }
 
-// 재방문: 이 사이트에 쌓인 지난 예약과 실번호(010) 또는 이름으로 맞춰 봄 (30분마다 새로 받음)
+// 재방문: 이 사이트에 쌓인 지난 예약과 실번호(010)로만 맞춰 봄 (30분마다 새로 받음)
 //  · 신비서는 지난 예약의 이름·번호를 가리고(김*진) 대부분 안심번호라, 우리 기록으로만 판단
 let PAST = [], pastAt = 0, pastBusy = false;
 async function loadPast(){
@@ -301,28 +300,25 @@ async function loadPast(){
 const STAFF_PHONES = new Set(["01094559321"]);
 const realPhones = r => [r.answer?.phone, r.contact_phone, r.pms_phone].map(v => String(v||"").replace(/\D/g,""))
   .filter(d => /^010\d{8}$/.test(d) && !STAFF_PHONES.has(d));
-const okName = v => { const n = String(v || "").replace(/\s/g,""); return n.length >= 2 && !/[*＊○●xX]|손님|고객|예약자|미기재|방막/.test(n) ? n : ""; };
-const nameKeys = r => [okName(r.contact_name), okName(r.guest_name)].filter(Boolean);
 function visitInfo(r){
   // 이번 숙박 바로 앞에 이어 붙은 예약(나눠 등록한 연박)은 같은 방문으로 보고 뺌
   const prev = PAST.filter(x => x.id !== r.id && addDays(x.checkin, x.nights) < r.checkin);
   if(!prev.length) return null;
-  const ph = new Set(realPhones(r)), nm = new Set(nameKeys(r));
-  let hit = prev.filter(x => realPhones(x).some(p => ph.has(p))), sure = hit.length > 0;
-  if(!sure && nm.size) hit = prev.filter(x => nameKeys(x).some(n => nm.has(n)));
+  // 전화번호(010 실번호)가 같을 때만 재방문 — 동명이인 오표시를 막으려고 이름은 비교하지 않음
+  const ph = new Set(realPhones(r));
+  if(!ph.size) return null;
+  const hit = prev.filter(x => realPhones(x).some(p => ph.has(p)));
   if(!hit.length) return null;
   // 방문 횟수: 날짜가 이어지는 예약은 한 번으로
   hit.sort((a,b) => a.checkin < b.checkin ? -1 : 1);
   let n = 0, end = "";
   for(const x of hit){ if(x.checkin > end) n++; const e = addDays(x.checkin, x.nights); if(e > end) end = e; }
   const lastDay = hit[hit.length-1].checkin;
-  return { sure, n, last: `${md(lastDay)} ${[...new Set(hit.filter(x => x.checkin === lastDay).map(x=>x.room))].join("·")}` };
+  return { n, last: `${md(lastDay)} ${[...new Set(hit.filter(x => x.checkin === lastDay).map(x=>x.room))].join("·")}` };
 }
 function revisitLine(r){
   const v = visitInfo(r); if(!v) return "";
-  return v.sure
-    ? `<div class="revisit">${ic("history")} 재방문 · ${v.n+1}번째 방문 <small>지난 방문 ${esc(v.last)}</small></div>`
-    : `<div class="revisit maybe">${ic("history")} 재방문일 수 있음 <small>같은 이름 ${esc(v.last)}</small></div>`;
+  return `<div class="revisit">${ic("history")} 재방문 · ${v.n+1}번째 방문 <small>지난 방문 ${esc(v.last)}</small></div>`;
 }
 
 // 펼침 상태를 기억 (새로고침 1분마다 해도 유지)
