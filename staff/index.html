@@ -16,31 +16,30 @@
   h1{font-size:22px;margin:2px 0 14px}
   .weekbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:600}
   .nav{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px}
-  .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px}
+  .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:12px}
   .viewtabs{display:flex;gap:6px;margin-bottom:10px}
   .vt{flex:1;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600}
   .vt.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-  .weekhead{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:12px;color:var(--sub);text-align:center;margin-bottom:4px}
+  .weekhead{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;font-size:12px;color:var(--sub);text-align:center;margin-bottom:4px}
   .weekhead .sat{color:#3b6fb6} .weekhead .sun{color:var(--bad)}
   /* 월 보기: 날짜는 항상 왼쪽 위 같은 자리, 아래에 객실 5칸 막대 (순서 1·2·3·4·별채) */
-  .week.month .day{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;min-height:62px;padding:6px 5px 6px;text-align:left}
+  .week.month .day{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;min-height:58px;padding:5px 4px;gap:3px;text-align:left}
   .week.month .day small{display:none}
-  .week.month .day b{font-size:14px;font-weight:600;line-height:18px;font-variant-numeric:tabular-nums}
-  .slots{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;height:16px}
-  .slots i{border-radius:3px;background:var(--line);height:4px;align-self:end}
-  .slots i.a,.slots i.w{height:auto;align-self:stretch}
-  .slots i.a{background:var(--accent)}
-  .slots i.w{background:var(--warn)}
-  .slots i.c{opacity:.55}
-  .day.on .slots i{background-color:rgba(255,255,255,.18)}
-  .day.on .slots i.a{background-color:#8fd1a8} .day.on .slots i.w{background-color:#f2b46d}
-  .day.on .slots i.c{opacity:.5}
-  @media (prefers-color-scheme: dark){ .day.on .slots i{background-color:rgba(0,0,0,.15)} .day.on .slots i.a{background-color:#3d6b4f} .day.on .slots i.w{background-color:#9a5214} }
-  .sw.c{opacity:.4;background-image:repeating-linear-gradient(0deg,transparent 0 3px,rgba(255,255,255,.55) 3px 5px)}
-  .slots i.c{background-image:repeating-linear-gradient(0deg,transparent 0 3px,rgba(255,255,255,.55) 3px 5px)}
-  .key{display:inline-grid;grid-template-columns:repeat(5,15px);gap:2px;vertical-align:middle;text-align:center;font-size:12px;line-height:14px;color:var(--sub)}
-  .key i{height:4px;align-self:end;border-radius:2px;background:var(--line)}
-  .sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin:0 3px 0 8px}
+  .week.month .day b{font-size:15px;font-weight:700;line-height:18px;font-variant-numeric:tabular-nums}
+  /* 호실 숫자는 자리 고정: 윗줄 1·2·3, 아랫줄 4·별 (빈 방은 빈 자리) → 날짜 높이가 늘 같음 */
+  .slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:15px 15px;gap:2px;max-width:44px}
+  .slots i{font-style:normal;font-size:12px;font-weight:600;line-height:15px;text-align:center;border-radius:3px;background:var(--accent-soft);color:var(--accent)}
+  .slots i.e{visibility:hidden}
+  .slots i.w{background:var(--warn-soft);color:var(--warn)}
+  .slots i.c{background:none;box-shadow:inset 0 0 0 1px currentColor;opacity:.7}
+  .day.on .slots i{background:rgba(255,255,255,.22);color:var(--bg)}
+  .day.on .slots i.w{background:#f2b46d;color:#3a1f05}
+  .day.on .slots i.c{background:none;color:var(--bg)}
+  .day.on .slots i.w.c{color:#f2b46d}
+  @media (prefers-color-scheme: dark){ .day.on .slots i{background:rgba(0,0,0,.08);color:#2f5a3f} .day.on .slots i.w{background:#9a5214;color:#fff} .day.on .slots i.c{background:none;color:#2f5a3f} .day.on .slots i.w.c{color:#9a5214} }
+  .legend .chip{display:inline-block;font-style:normal;font-size:12px;font-weight:600;line-height:16px;width:16px;text-align:center;border-radius:3px;background:var(--accent-soft);color:var(--accent)}
+  .legend .chip.w{background:var(--warn-soft);color:var(--warn)}
+  .legend .chip.c{background:none;box-shadow:inset 0 0 0 1px currentColor;opacity:.7}
   .day.out{opacity:.35}
   .legend{font-size:12px;color:var(--sub);margin:-4px 0 12px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
   .legend .rm{padding:0 3px}
@@ -172,7 +171,7 @@
   <div class="weekbar"><button class="nav" id="prev">‹</button><span id="weekLabel"></span><button class="nav" id="next">›</button></div>
   <div class="weekhead hidden" id="weekhead"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
   <div class="week" id="week"></div>
-  <div class="legend hidden" id="legend"><span class="key" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><span>1</span><span>2</span><span>3</span><span>4</span><span>별</span></span> 칸 순서는 호실 <span class="sw" style="background:var(--accent)"></span>응답 <span class="sw" style="background:var(--warn)"></span>미응답 <span class="sw c" style="background-color:var(--accent)"></span>연박 이어짐</div>
+  <div class="legend hidden" id="legend"><i class="chip">1</i> 응답 완료 <i class="chip w">1</i> 미응답 <i class="chip c">1</i> 연박 이어지는 날 · 작은 숫자는 호실(윗줄 1·2·3, 아랫줄 4·별채)</div>
   <div class="filter" id="filter">
     <button class="fchip on" data-f="all">전체</button>
     <button class="fchip" data-f="wait">미응답만</button>
@@ -420,10 +419,11 @@ function renderWeek(){
     const wait = list.some(r=>!r.answer);
     const out = view==="month" && d.slice(0,7)!==monthStart.slice(0,7);
     const w = i % 7;
-    // 월 보기: 숫자 대신 객실 5칸 막대 (1·2·3·4·별채 순서 고정). 초록 응답 / 주황 미응답 / 흐리게 = 연박 이어지는 날
+    // 월 보기: 호실 숫자를 고정 자리에 (윗줄 1·2·3, 아랫줄 4·별). 초록 응답 / 주황 미응답 / 테두리만 = 연박 이어지는 날
     const slots = ORDER.map(rm => {
       const r = list.find(x=>x.room===rm);
-      return r ? `<i class="${r.answer?"a":"w"} ${r.checkin<d?"c":""}"></i>` : "<i></i>";
+      const lb = rm==="별채" ? "별" : rm[0];
+      return r ? `<i class="${r.answer?"a":"w"} ${r.checkin<d?"c":""}">${lb}</i>` : `<i class="e">${lb}</i>`;
     }).join("");
     const aria = `${+d.slice(5,7)}월 ${+d.slice(8)}일, ` + (list.length ? ORDER.filter(rm=>list.some(r=>r.room===rm)).map(rm => {
       const r = list.find(x=>x.room===rm); return `${rm} ${r.answer?"응답":"미응답"}${r.checkin<d?" 연박":""}`; }).join(", ") : "예약 없음");
