@@ -22,12 +22,12 @@
   .vt.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   .weekhead{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;font-size:12px;color:var(--sub);text-align:center;margin-bottom:4px}
   .weekhead .sat{color:#3b6fb6} .weekhead .sun{color:var(--bad)}
-  /* 월 보기: 날짜는 항상 왼쪽 위 같은 자리, 아래에 객실 5칸 막대 (순서 1·2·3·4·별채) */
-  .week.month .day{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;min-height:58px;padding:5px 4px;gap:3px;text-align:left}
+  /* 월 보기: 날짜는 항상 가운데 위 같은 자리, 아래에 객실 5칸 막대 (순서 1·2·3·4·별채) */
+  .week.month .day{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;min-height:58px;padding:5px 4px;gap:3px;text-align:center}
   .week.month .day small{display:none}
   .week.month .day b{font-size:15px;font-weight:700;line-height:18px;font-variant-numeric:tabular-nums}
   /* 호실 숫자는 자리 고정: 윗줄 1·2·3, 아랫줄 4·별 (빈 방은 빈 자리) → 날짜 높이가 늘 같음 */
-  .slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:15px 15px;gap:2px;max-width:44px}
+  .slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:15px 15px;gap:2px;width:100%;max-width:44px;margin:0 auto}
   .slots i{font-style:normal;font-size:12px;font-weight:600;line-height:15px;text-align:center;border-radius:3px;background:var(--accent-soft);color:var(--accent)}
   .slots i.e{visibility:hidden}
   .slots i.w{background:var(--warn-soft);color:var(--warn)}
